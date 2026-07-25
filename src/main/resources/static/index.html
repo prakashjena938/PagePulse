@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page Pulse — URL Audit Tool</title>
+<style>
+  :root {
+    --bg: #0b0c10;
+    --panel: #14161c;
+    --border: #262a34;
+    --text: #e8e9ec;
+    --muted: #9aa0ab;
+    --accent: #5eead4;
+    --danger: #f87171;
+    --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 48px 20px 24px;
+    width: 100%;
+    flex: 1;
+  }
+  h1 {
+    font-size: 28px;
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+  }
+  .sub {
+    color: var(--muted);
+    margin-bottom: 32px;
+    font-size: 15px;
+  }
+  form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 15px;
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); }
+  button {
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: #05221d;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 15px;
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  #status { color: var(--muted); font-size: 14px; margin-bottom: 16px; min-height: 20px; }
+  #error {
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    color: var(--danger);
+    padding: 14px 16px;
+    border-radius: 8px;
+    display: none;
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+  .report { display: none; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card .label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .card .value { font-size: 20px; font-weight: 600; }
+  .full { grid-column: 1 / -1; }
+  .status-ok { color: var(--ok); }
+  .status-bad { color: var(--danger); }
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<main>
+  <h1>Page Pulse</h1>
+  <p class="sub">Paste a URL. Get an instant audit: status, speed, title, meta description, headings, image accessibility, and word count.</p>
+
+  <form id="auditForm">
+    <input type="text" id="urlInput" placeholder="example.com or https://example.com" autofocus>
+    <button type="submit" id="submitBtn">Audit</button>
+  </form>
+
+  <div id="status"></div>
+  <div id="error"></div>
+
+  <div class="report" id="report">
+    <div class="grid">
+      <div class="card">
+        <div class="label">HTTP Status</div>
+        <div class="value" id="r-status">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Response Time</div>
+        <div class="value" id="r-time">—</div>
+      </div>
+      <div class="card full">
+        <div class="label">Page Title</div>
+        <div class="value" id="r-title" style="font-size:16px;">—</div>
+      </div>
+      <div class="card full">
+        <div class="label">Meta Description</div>
+        <div class="value" id="r-meta" style="font-size:14px; font-weight:400; color: var(--muted);">—</div>
+      </div>
+      <div class="card">
+        <div class="label">H1 Count</div>
+        <div class="value" id="r-h1">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Word Count</div>
+        <div class="value" id="r-words">—</div>
+      </div>
+      <div class="card full">
+        <div class="label">Images Missing Alt Text</div>
+        <div class="value" id="r-alt">—</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Built for Digital Heroes Training Task —
+  <a href="https://digitalheroesco.com" target="_blank" rel="noopener">digitalheroesco.com</a>
+</footer>
+
+<script>
+const form = document.getElementById('auditForm');
+const urlInput = document.getElementById('urlInput');
+const submitBtn = document.getElementById('submitBtn');
+const statusEl = document.getElementById('status');
+const errorEl = document.getElementById('error');
+const reportEl = document.getElementById('report');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const url = urlInput.value.trim();
+  if (!url) return;
+
+  submitBtn.disabled = true;
+  statusEl.textContent = 'Fetching and analyzing…';
+  errorEl.style.display = 'none';
+  reportEl.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || 'Something went wrong.');
+    }
+
+    document.getElementById('r-status').textContent = data.httpStatus;
+    document.getElementById('r-status').className =
+      'value ' + (data.httpStatus < 400 ? 'status-ok' : 'status-bad');
+    document.getElementById('r-time').textContent = data.responseTimeMs + ' ms';
+    document.getElementById('r-title').textContent = data.pageTitle;
+    document.getElementById('r-meta').textContent = data.metaDescription;
+    document.getElementById('r-h1').textContent = data.h1Count;
+    document.getElementById('r-words').textContent = data.approximateWordCount.toLocaleString();
+    document.getElementById('r-alt').textContent =
+      `${data.imagesMissingAlt} of ${data.totalImages} images missing alt text`;
+
+    reportEl.style.display = 'block';
+    statusEl.textContent = '';
+  } catch (err) {
+    errorEl.textContent = err.message;
+    errorEl.style.display = 'block';
+    statusEl.textContent = '';
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+</script>
+
+</body>
+</html>
